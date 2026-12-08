@@ -128,14 +128,16 @@ export function wslBridgeCardRereadsOnFocus(card: WslBridgeCard | null): boolean
 }
 
 /**
- * The registry as `listDistros` answered. Main answers [] when the registry can't be read, so an
- * empty list is unknown (null), never "every distro gone".
+ * The registry after a `listDistros` read (null: the read failed). Main answers [] when the
+ * registry can't be read, so a failed or empty read keeps the last good answer, and stays unknown
+ * (null, filtering nothing as gone) only until a first good read.
  */
-export function wslBridgeDistroRegistryFrom(
-  distros: readonly { name: string; version: 1 | 2 | null }[]
+export function nextWslBridgeDistroRegistry(
+  previous: WslBridgeDistroRegistry,
+  distros: readonly { name: string; version: 1 | 2 | null }[] | null
 ): WslBridgeDistroRegistry {
-  if (distros.length === 0) {
-    return null
+  if (!distros || distros.length === 0) {
+    return previous
   }
   const key = (name: string): string => wslMoveOrchestratorDistroKey(name)
   return {

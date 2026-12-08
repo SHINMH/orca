@@ -5,7 +5,7 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
 import {
-  wslBridgeDistroRegistryFrom,
+  nextWslBridgeDistroRegistry,
   type WslBridgeDistroRegistry
 } from './wsl-bridge-removal-notice-eligibility'
 
@@ -15,7 +15,7 @@ export const useWslBridgeDistroRegistry = create<{ registry: WslBridgeDistroRegi
 
 let inFlight = false
 
-/** Re-reads the registry; a failed or empty read leaves it unknown (null). */
+/** Re-reads the registry; a failed or empty read keeps the last good answer. */
 export function refreshWslBridgeDistroRegistry(): void {
   const api = window.api.runtimeEnvironments?.wslHosts
   // Focus can fire again before a read returns; one read answers both.
@@ -25,11 +25,14 @@ export function refreshWslBridgeDistroRegistry(): void {
   inFlight = true
   void api
     .listDistros()
+    // A failed read is no answer: the last good one stays, so a WSL 1 card doesn't flip.
+    .catch(() => null)
     .then((distros) => {
-      useWslBridgeDistroRegistry.setState({ registry: wslBridgeDistroRegistryFrom(distros) })
+      const { registry } = useWslBridgeDistroRegistry.getState()
+      useWslBridgeDistroRegistry.setState({
+        registry: nextWslBridgeDistroRegistry(registry, distros)
+      })
     })
-    // A failed read is unknown too, so nothing is filtered as gone on it.
-    .catch(() => useWslBridgeDistroRegistry.setState({ registry: null }))
     .finally(() => {
       inFlight = false
     })

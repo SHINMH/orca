@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { WslMoveOrchestratorRecord } from '../../../../shared/wsl-move/wsl-move-orchestrator-types'
 import {
+  nextWslBridgeDistroRegistry,
   withWslBridgeRemovalDismissal,
   wslBridgeCardRereadsOnFocus,
   wslBridgeCardsMount,
-  wslBridgeDistroRegistryFrom,
   wslBridgeCardToShow,
   wslBridgeRemovalNotices,
   type WslBridgeRemovalNotice,
@@ -181,21 +181,32 @@ describe('wslBridgeCardRereadsOnFocus', () => {
   })
 })
 
-describe('wslBridgeDistroRegistryFrom', () => {
+describe('nextWslBridgeDistroRegistry', () => {
   it('keys registered and WSL 1 distros', () => {
     expect(
-      wslBridgeDistroRegistryFrom([
+      nextWslBridgeDistroRegistry(null, [
         { name: 'Ubuntu', version: 1 },
         { name: 'Debian', version: null }
       ])
     ).toEqual({ registered: new Set(['ubuntu', 'debian']), wsl1: new Set(['ubuntu']) })
   })
 
-  it('reads an empty list (an unreadable registry) as unknown, so no notice hides as gone', () => {
-    const registry = wslBridgeDistroRegistryFrom([])
-    expect(registry).toBeNull()
-    expect(wslBridgeRemovalNotices(input({ settingOn: false, registry }))).toEqual([
-      notice('switch-off')
-    ])
+  it('stays unknown on an empty or failed first read, so no notice hides as gone', () => {
+    for (const read of [[], null]) {
+      const next = nextWslBridgeDistroRegistry(null, read)
+      expect(next).toBeNull()
+      expect(wslBridgeRemovalNotices(input({ settingOn: false, registry: next }))).toEqual([
+        notice('switch-off')
+      ])
+    }
+  })
+
+  it('keeps the last good answer on an empty or failed re-read, so a WSL 1 card stays', () => {
+    const good = registry(['ubuntu'])
+    for (const read of [[], null]) {
+      const next = nextWslBridgeDistroRegistry(good, read)
+      expect(next).toBe(good)
+      expect(wslBridgeRemovalNotices(input({ registry: next }))).toEqual([notice('wsl1')])
+    }
   })
 })
